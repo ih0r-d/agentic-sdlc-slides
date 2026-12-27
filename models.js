@@ -63,5 +63,29 @@
     const attempts = Array.from({length:n},(_,i)=>Math.pow(1-p,i)).reduce((a,b)=>a+b,0);
     return {success, attempts, costPerAccepted:cost*attempts/success};
   }
-  return { fsmInitial, fsmTransition, authorize, throughput, retryStats };
+  // Presentation navigation is pure: a click advances the reveal before the slide.
+  // Each slide has either 0 reveal steps or an inclusive range 1..N.
+  function movePresentation(position, stepCounts, direction) {
+    if (!Array.isArray(stepCounts) || !stepCounts.length ||
+        stepCounts.some(n => !Number.isInteger(n) || n < 0) ||
+        !Number.isInteger(position.slide) || position.slide < 0 ||
+        position.slide >= stepCounts.length || ![1, -1].includes(direction)) {
+      throw new RangeError('Invalid presentation position');
+    }
+    const { slide, step } = position;
+    const max = stepCounts[slide];
+    const first = max ? 1 : 0;
+    if (!Number.isInteger(step) || step < first || step > max) {
+      throw new RangeError('Invalid reveal step');
+    }
+    if (direction === 1 && step < max) return { slide, step: step + 1 };
+    if (direction === -1 && step > first) return { slide, step: step - 1 };
+    const destination = slide + direction;
+    if (destination < 0 || destination >= stepCounts.length) return { slide, step };
+    return {
+      slide: destination,
+      step: direction === -1 ? stepCounts[destination] : (stepCounts[destination] ? 1 : 0)
+    };
+  }
+  return { fsmInitial, fsmTransition, authorize, throughput, retryStats, movePresentation };
 });

@@ -1,5 +1,5 @@
 'use strict';
-const slides=[];const add=(chapter,title,sub,html,notes,init)=>slides.push({chapter,title,sub,html,notes,init});
+const slides=[];const add=(chapter,title,sub,html,notes,init,revealSteps=0)=>slides.push({chapter,title,sub,html,notes,init,revealSteps});
 const p=(title,body,cls='')=>`<div class="panel ${cls}"><h3>${title}</h3><p>${body}</p></div>`;
 const n=(name,desc='',cls='')=>`<div class="node ${cls}"><b>${name}</b>${desc?`<span>${desc}</span>`:''}</div>`;
 const flow=(nodes,cls='')=>`<div class="flow ${cls}">${nodes.map((x,i)=>(i?`<span class="arrow ${cls.includes('vertical')?'down':''}" aria-hidden="true">→</span>`:'')+n(...x)).join('')}</div>`;

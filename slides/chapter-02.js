@@ -1,8 +1,164 @@
-// 05
-add('02 · Domain & lifecycle','Етапи — не інструменти','Lifecycle — набір інженерних результатів, а не обов’язковий waterfall.',`<div class="panel"><div class="label">Вибери клас задачі</div>${buttons('profile',['Feature','Bugfix','Prototype','Infrastructure'])}<div id="lifecycle" class="stack" style="margin-top:18px"></div></div><div class="grid3">${p('Stage','Мета та очікувані артефакти.')}${p('Workflow','Порядок, залежності, повтори та маршрути.')}${p('Gate','Перевірювана умова переходу.')}</div>${take('Етап може бути скорочений або повторений, але потрібні гарантії не можна просто пропустити.')}`,`Розрізняємо lifecycle і workflow. Залежно від типу та ризику роботи вибираємо конкретний маршрут. Навіть для bugfix повинні бути критерії регресії. Прототип не означає дозвіл на production.`,r=>select(r,'profile',i=>{let a=[['Discover','Specify','Design','Plan','Implement','Verify','Release','Operate'],['Reproduce','Define fix','Implement','Regression','Release','Observe'],['Hypothesis','Prototype','Measure','Decide'],['Scope','Design','Plan','Policy check','Apply*','Health check','Observe']][i];let k=Math.ceil(a.length/2);$(r,'#lifecycle').innerHTML=flow(a.slice(0,k).map((x,j)=>[x,j===0?'entry':'artifact',j===0?'active':'']))+`<div style="text-align:right;color:var(--blue);font-size:22px">↓</div>`+flow(a.slice(k).map((x,j)=>[x,j===a.length-k-1?'outcome':'artifact',j===a.length-k-1?'good':'']));$(r,'#lifecycle').innerHTML+=i===3?'<div class="caption">* Apply лише за окремої авторизації та перевіреного plan.</div>':''}));
-// 06
-const matrixRows=[['Discovery / requirements','Requirements analysis','Problem statement · FR/NFR','Scope + acceptance agreed'],['Architecture','System design · threat modeling','ADR · contracts · threat model','Design concerns resolved'],['Specification / planning','Contract design · decomposition','Spec · task DAG · criteria','Verifiable scope / deps'],['Enablement','Context & environment setup','Context manifest · fixtures','Access + environment ready'],['Implementation','Coding · debugging · refactoring','Candidate + diff','Build / local checks'],['Verification','Test design · code/security review','Findings · check evidence','All required criteria pass'],['Acceptance / delivery','Release · deploy · IaC','Release manifest · CI evidence','Authorized exact revision'],['Operations / evolution','Incident analysis · observability','Runbook · postmortem · backlog','Health + feedback']];
-add('02 · Domain & lifecycle','Stage → Skill → Artifact → Gate','Capability matrix — центральний контракт інженерного процесу.',`${table(['Stage','Agent skills','Output artifacts','Quality gate'],matrixRows,true)}<div class="panel highlight" id="matrixDetail"><h3>Обери рядок матриці</h3><p>Побачиш приклад для імпорту замовлень.</p></div>${take('Наявність skill не означає автоматичного проходження gate. Навичка допомагає виробити артефакт; доказ потрібен окремо.')}`,`Це референсна матриця, не галузевий стандарт. У реальному процесі визначають артефакти, які вже існують у Jira, Git, CI; не потрібно дублювати їх у новій системі. Натиснути кілька рядків.`,r=>{let details=['Вимога: відсутні 40 замовлень мають бути додані; існуючі незмінні.','ADR: unique source_order_id + transaction; визначити семантику конфлікту.','Критерії: count = 100, дублікати = 0, повторний запуск +0, 60 записів незмінні.','Тестова PostgreSQL, fixture із 60 існуючих та 100 source records. Доступ лише до disposable DB.','Патч імпортера; тести; кандидат прив’язаний до актуального diff.','Незалежний verifier перевіряє fixture, інваріанти й повторний імпорт.','PR, CI для конкретного candidate; рішення про merge належить авторизованому actor.','Monitor: дублі, failed imports, latency; баг повертається у backlog.'];function pick(i){$$(r,'[data-row]').forEach((x,j)=>x.classList.toggle('active-row',i===j));$(r,'#matrixDetail').innerHTML=`<h3>${matrixRows[i][0]} · практичний приклад</h3><p>${details[i]}</p>`};$$(r,'[data-row]').forEach((x,i)=>{x.onclick=()=>pick(i);x.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i)}}});pick(2)});
+// Lifecycle routes are presentation builds, not four tabs on the same slide.
+const lifecycleChapter = '02 · Domain & lifecycle';
+
+add(lifecycleChapter, 'Lifecycle, workflow та quality gate',
+  'Одна методологія, різні маршрути залежно від мети та ризику.',
+  `<div class="grid3 lifecycle-concepts">
+    <div class="panel" data-reveal="1"><div class="label">Stage</div><h3>Інженерний результат</h3><p>Наприклад, специфікація, кандидат або доказ перевірки.</p></div>
+    <div class="panel" data-reveal="2"><div class="label">Workflow</div><h3>Маршрут виконання</h3><p>Залежності, делегування, паралельність і дозволені повтори.</p></div>
+    <div class="panel" data-reveal="3"><div class="label">Quality gate</div><h3>Умова переходу</h3><p>Визначені критерії, актуальні докази та необхідна авторизація.</p></div>
+  </div><div class="panel workflow-intro" data-reveal="3">
+    <h3>Чотири класи змін</h3>
+    <div class="grid4" style="margin-top:12px">
+      ${p('Feature','Нова поведінка','flat')}
+      ${p('Bugfix','Відтворюваний дефект','flat')}
+      ${p('Prototype','Перевірка гіпотези','flat')}
+      ${p('Infrastructure','Зміна керованих ресурсів','flat')}
+    </div></div>
+  ${take('Етап може бути скорочений або повторений, але обов’язкові гарантії не можна пропускати.')}`,
+  'Поступово розкрити Stage, Workflow і Gate. Наступні чотири слайди — окремі маршрути. Це ілюстративні workflow patterns, а не обов’язкова послідовність для всіх команд.',
+  undefined, 3);
+
+const lifecycleRoutes = [
+  {
+    title:'Feature · розробка нової поведінки',
+    sub:'Сценарій: додати відновлення перерваного імпорту замовлень.',
+    stages:[
+      ['Discover','Problem statement','Requirements analysis','Потреба, scope, бізнес-мета','Власник підтвердив очікуваний результат.'],
+      ['Specify','Acceptance criteria','Specification engineering','100 total, 60 unchanged, duplicate IDs = 0, repeat +0','Критерії однозначні й перевірювані.'],
+      ['Design','ADR / contracts','System design','Рішення щодо idempotency і транзакцій','Інваріанти даних та сумісність визначені.'],
+      ['Plan','Task graph','Decomposition','Залежності, scope, budget, test fixture','Виконання дозволене; prerequisites готові.'],
+      ['Implement','Candidate','Implementation','Код імпортера й тести, revision C1','Локальні build та checks пройшли.'],
+      ['Verify','Evidence','Independent verification','Докази для всіх чотирьох критеріїв на C1','Required checks pass; candidate identity matches.'],
+      ['Release','Release record','Release engineering','Перевірений артефакт і авторизований merge','Обов’язкові approvals виконано.'],
+      ['Operate','Operational feedback','Observability','Метрики failed imports та duplicate IDs','Health перевірено; регресії потрапляють у backlog.']
+    ],
+    takeaway:'Feature має пройти від наміру до acceptance evidence та операційного зворотного зв’язку.',
+    notes:'Натискати Далі — розкривається кожен етап, а нижнє поле оновлюється. Це повніший маршрут для нетривіальної feature; малі зміни можуть об’єднувати етапи без втрати критеріїв.'
+  },
+  {
+    title:'Bugfix · відтворити, виправити, довести',
+    sub:'Сценарій: повторний запуск імпорту створює дублікати.',
+    stages:[
+      ['Reproduce','Failure fixture','Debugging','Відтворення дублювання на disposable DB','Failure існує і стабільно відтворюється.'],
+      ['Define fix','Regression criterion','Root-cause analysis','Мінімальний контракт: повторний імпорт не створює нових рядків','Причину й цільову поведінку погоджено.'],
+      ['Implement','Candidate','Focused implementation','Мінімальний патч без сторонніх змін','Scope та базові checks прийнятні.'],
+      ['Regression','Test evidence','Regression testing · review','До зміни тест падає, після — проходить; існуючі дані незмінні','Підтверджена корекція на поточному candidate.'],
+      ['Release','Release record','Release engineering','Корекція у версії, release note за потреби','Merge/release авторизовано.'],
+      ['Observe','Health signal','Observability','Перевірка duplicate rate та import failures','Немає спостережуваного повтору дефекту в межах визначеного window.']
+    ],
+    takeaway:'Не потрібен великий дизайн-процес для кожного bugfix, але потрібні reproduction і regression evidence.',
+    notes:'Порівняти з feature. Bugfix починається з відтворення, а не генерації патчу. Попросити аудиторію визначити, коли bugfix перетворюється на архітектурну зміну.'
+  },
+  {
+    title:'Prototype · перевірка гіпотези',
+    sub:'Сценарій: перевірити, чи batch import підходить для заданого навантаження.',
+    stages:[
+      ['Hypothesis','Experiment spec','Problem framing','Гіпотеза, workload, benchmark і критерій успіху','Порівнювані умови та межі експерименту визначені.'],
+      ['Prototype','Disposable candidate','Prototyping','Ізольована реалізація batch import','Не використовуються production дані чи write-доступи.'],
+      ['Measure','Experiment evidence','Benchmark design','Latency, memory, correctness; зафіксовані умови','Дані достатні, щоб оцінити гіпотезу.'],
+      ['Decide','Decision record','Trade-off analysis','Adopt, reject або iterate з обґрунтуванням','Власник рішення прийняв результат експерименту.']
+    ],
+    takeaway:'Прототип завершений, коли перевірена гіпотеза. Production readiness — окремий workflow.',
+    notes:'Не ототожнювати prototype з feature. Експеримент може бути успішним навіть коли гіпотеза відхилена. Обговорити, що треба додати перед production adoption.'
+  },
+  {
+    title:'Infrastructure · план, політика, фактичний стан',
+    sub:'Сценарій: створити ізольовану тестову базу для імпортера.',
+    stages:[
+      ['Scope','Change request','Requirements analysis','Target environment, cost, access, owner','Явно визначений scope зміни.'],
+      ['Design','IaC design','Infrastructure design','Network, identity, lifecycle, secrets policy','Threat model та constraints погоджені.'],
+      ['Plan','IaC plan','Infrastructure management','Точний plan для target environment','Відсутні неочікувані destructive changes.'],
+      ['Policy check','Approval evidence','Security review','Policy checks, review плану, cost/risk','Окрема авторизація для точного plan.'],
+      ['Apply','Execution result','Controlled deployment','Авторизований apply; registry/identity bound','Provider підтверджує outcome; timeout → reconciliation.'],
+      ['Health check','Observed state','Operational verification','Фактичний ресурс, access, isolation, connectivity','Observed state відповідає approved plan.'],
+      ['Observe','Drift / teardown','Operations','Drift, TTL, cleanup та витрати','Ресурс під контролем до видалення.']
+    ],
+    takeaway:'Зелений Terraform plan не означає, що apply дозволений або що потрібний ресурс реально розгорнутий.',
+    notes:'Зосередитися на межі plan/apply. Plan — read-oriented operation, apply може мати зовнішні наслідки. Наголосити на provider reconciliation перед повтором після timeout.'
+  }
+];
+
+function routeMarkup(route) {
+  const count = route.stages.length;
+  const cols = count >= 7 ? 4 : count >= 5 ? 3 : 4;
+  const nodes = route.stages.map(([name,artifact], i) => {
+    const row = Math.floor(i / cols);
+    const offset = i % cols;
+    const col = row % 2 ? cols - offset : offset + 1;
+    const direction = i === count-1 ? 'end' : (offset === cols-1 ? 'down' : row % 2 ? 'left' : 'right');
+    return `<div class="route-node" data-reveal="${i+1}" data-direction="${direction}" style="grid-column:${col};grid-row:${row+1}">
+      <span class="route-index">${String(i+1).padStart(2,'0')}</span><strong>${name}</strong><span class="route-artifact">${artifact}</span>
+    </div>`;
+  }).join('');
+  return `<div class="panel route-panel">
+      <div class="route-map" style="--route-columns:${cols}">${nodes}</div>
+    </div>
+    <div class="panel route-detail" data-route-detail aria-live="polite"></div>
+    ${take(route.takeaway)}`;
+}
+function initRoute(root, route) {
+  root.addEventListener('slide:reveal', ({detail}) => {
+    const i = Math.max(0, detail.step-1);
+    const [name,,skill,artifact,gate] = route.stages[i];
+    const box = root.querySelector('[data-route-detail]');
+    box.innerHTML = `<div class="route-detail-head"><h3>${name}</h3><span class="tag good">Stage ${i+1} / ${route.stages.length}</span></div>
+      <div class="route-detail-grid">
+        <div><div class="label">Agent skill</div><p>${skill}</p></div>
+        <div><div class="label">Artifact</div><p>${artifact}</p></div>
+        <div><div class="label">Quality gate</div><p class="accent">${gate}</p></div>
+      </div>`;
+    if(detail.reading) {
+      box.innerHTML = `<h3>Stage contracts</h3>${table(['Stage','Skill','Artifact','Gate'],route.stages.map(([n,,s,a,g])=>[n,s,a,g]))}`;
+    }
+  });
+}
+for (const route of lifecycleRoutes) {
+  add(lifecycleChapter, route.title, route.sub, routeMarkup(route), route.notes,
+      root => initRoute(root, route), route.stages.length);
+}
+
+// Capability matrix: reveal whole rows with the slide navigation.
+// The highlighted detail follows the revealed row automatically.
+const matrixRows=[
+  ['Discovery / requirements','Requirements analysis','Problem statement · FR/NFR','Scope + acceptance agreed'],
+  ['Architecture','System design · threat modeling','ADR · contracts · threat model','Design concerns resolved'],
+  ['Specification / planning','Contract design · decomposition','Spec · task DAG · criteria','Verifiable scope / deps'],
+  ['Enablement','Context & environment setup','Context manifest · fixtures','Access + environment ready'],
+  ['Implementation','Coding · debugging · refactoring','Candidate + diff','Build / local checks'],
+  ['Verification','Test design · code/security review','Findings · check evidence','All required criteria pass'],
+  ['Acceptance / delivery','Release · deploy · IaC','Release manifest · CI evidence','Authorized exact revision'],
+  ['Operations / evolution','Incident analysis · observability','Runbook · postmortem · backlog','Health + feedback']
+];
+const matrixExamples=[
+  'Вимога: відсутні 40 замовлень додаються, існуючі залишаються незмінними.',
+  'ADR: unique source_order_id + transaction; визначена семантика конфлікту.',
+  'Критерії: count = 100, дублікати = 0, повторний запуск +0, усі 60 записів незмінні.',
+  'Disposable PostgreSQL; fixture із 60 існуючих та 100 source records.',
+  'Патч імпортера; тести; candidate прив’язаний до актуального diff.',
+  'Незалежний verifier перевіряє fixture, інваріанти й повторний імпорт.',
+  'PR, CI на конкретному candidate; merge за рішенням авторизованого actor.',
+  'Моніторинг дублікатів, failed imports, latency; дефект повертається в backlog.'
+];
+const capabilityTable = `<div class="table-wrap capability-matrix"><table>
+  <colgroup><col style="width:23%"><col style="width:27%"><col style="width:27%"><col style="width:23%"></colgroup>
+  <thead><tr><th scope="col">Stage</th><th scope="col">Agent skills</th><th scope="col">Output artifacts</th><th scope="col">Quality gate</th></tr></thead>
+  <tbody>${matrixRows.map((row,i)=>`<tr data-reveal="${i+1}">${row.map((c,j)=>j===0?`<th scope="row">${c}</th>`:`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+add(lifecycleChapter,'Stage → Skill → Artifact → Gate',
+  'Capability matrix — зв’язок між інженерною роботою та перевірюваним результатом.',
+  `${capabilityTable}<div class="panel route-detail" data-matrix-detail aria-live="polite"></div>
+    ${take('Skill допомагає отримати артефакт. Проходження gate вимагає окремого доказу.')}`,
+  'Натискати Далі або стрілку праворуч: відкривається наступний рядок та приклад. Після останнього рядка наступне натискання відкриває stage contract. Матриця — референсне мапування, не галузевий стандарт.',
+  root => {
+    root.addEventListener('slide:reveal', ({detail}) => {
+      const i = Math.max(0, detail.step-1);
+      root.querySelector('[data-matrix-detail]').innerHTML = detail.reading
+        ? `<h3>Приклади для імпорту замовлень</h3><div class="stack">${matrixExamples.map((x,j)=>`<p><strong class="accent">${matrixRows[j][0]}:</strong> ${x}</p>`).join('')}</div>`
+        : `<div class="route-detail-head"><h3>${matrixRows[i][0]}</h3><span class="tag good">${i+1} / ${matrixRows.length}</span></div><p>${matrixExamples[i]}</p>`;
+    });
+  }, matrixRows.length);
+
 // 07
 add('02 · Domain & lifecycle','Stage contract: від наміру до доказу','Формалізуємо не «як думає агент», а те, що повинно бути істинним.',`<div class="split equal"><div class="panel"><div class="label">Spec · приклад контракту, не стандарт</div><pre class="code">stage: verify-import
 inputs:

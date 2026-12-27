@@ -5,44 +5,79 @@
   const modal = document.getElementById('modal');
   const modalBody = document.getElementById('modalBody');
   const chapters = [...new Set(slides.map(s => s.chapter))];
-  let current=0, reading=false, lastFocus=null;
+  const stepCounts = slides.map(s => s.revealSteps || 0);
+  let current=0, revealStep=0, reading=false, lastFocus=null;
   const parseHash=()=>{const m=location.hash.match(/^#slide-(\d+)$/);return m?Math.max(0,Math.min(slides.length-1,+m[1]-1)):0};
   const updateHash=i=>{const hash='#slide-'+(i+1);if(location.hash!==hash) history.replaceState(null,'',hash)};
-  function renderSlide(i) {
+  function applyReveal(el, step, isReading=false) {
+    const max = stepCounts[+el.dataset.index];
+    el.querySelectorAll('[data-reveal]').forEach(fragment => {
+      const index = Number(fragment.dataset.reveal);
+      const pending = !isReading && index > step;
+      fragment.dataset.revealState = pending ? 'pending' : !isReading && index === step ? 'current' : 'visible';
+      fragment.setAttribute('aria-hidden', String(pending));
+      fragment.inert = pending;
+    });
+    el.dispatchEvent(new CustomEvent('slide:reveal', {detail:{step, max, reading:isReading}}));
+  }
+  function renderSlide(i, initialStep=stepCounts[i] ? 1 : 0, isReading=false) {
     const s=slides[i], el=document.createElement('section');
     el.className='slide'; el.id='slide-'+(i+1); el.dataset.index=i;
     el.setAttribute('aria-label',s.title);
     el.innerHTML=(i===0?'':`<div class="eyebrow">${s.chapter}</div><div><h2>${s.title}</h2>${s.sub?`<p class="subtitle" style="margin-top:9px">${s.sub}</p>`:''}</div>`)+s.html;
     stage.append(el);
     if (s.init) s.init(el);
+    applyReveal(el, isReading ? stepCounts[i] : initialStep, isReading);
     if (i===0) el.querySelector('[data-action=start]').addEventListener('click',()=>go(1));
     return el;
   }
   function chrome() {
-    document.getElementById('counter').textContent=String(current+1).padStart(2,'0')+' / '+slides.length;
+    const max=stepCounts[current];
+    const hasMore=!reading && revealStep < max;
+    document.getElementById('counter').textContent=String(current+1).padStart(2,'0')+' / '+slides.length+(max&&!reading?' · '+revealStep+'/'+max:'');
     document.getElementById('chapterName').textContent=slides[current].chapter;
     document.getElementById('progress').style.width=((current+1)/slides.length*100)+'%';
-    document.getElementById('prevBtn').disabled=current===0;
-    document.getElementById('nextBtn').disabled=current===slides.length-1;
-    document.getElementById('nextBtn').textContent=current===slides.length-1?'Кінець':'Далі →';
+    document.getElementById('prevBtn').disabled=current===0 && revealStep <= (max ? 1 : 0);
+    document.getElementById('nextBtn').disabled=current===slides.length-1 && !hasMore;
+    document.getElementById('nextBtn').textContent=hasMore?'Розкрити '+(revealStep+1)+'/'+max+' →':current===slides.length-1?'Кінець':'Далі →';
+    document.getElementById('nextBtn').setAttribute('aria-label',hasMore?'Розкрити наступний елемент':'Наступний слайд');
     const ch=chapters.indexOf(slides[current].chapter);
     document.querySelectorAll('#chapterTrack button').forEach((b,i)=>{b.className=i===ch?'current':i<ch?'done':'';b.setAttribute('aria-current',i===ch?'step':'false')});
   }
-  function go(i,hash=true) {
+  function go(i,hash=true,requestedStep=null) {
     current=Math.max(0,Math.min(slides.length-1,i));
+    const max = stepCounts[current];
+    revealStep = requestedStep === null ? (max ? 1 : 0) : Math.max(max ? 1 : 0, Math.min(max, requestedStep));
     if (reading) {
       document.getElementById('slide-'+(current+1))?.scrollIntoView({block:'start'});
     } else {
-      stage.replaceChildren(); renderSlide(current); stage.scrollTop=0;
+      stage.replaceChildren(); renderSlide(current,revealStep); stage.scrollTop=0;
     }
     chrome();if(hash)updateHash(current);
+  }
+  function navigate(direction) {
+    if (reading) { go(current+direction); return; }
+    const next = SDLC.movePresentation({slide:current,step:revealStep}, stepCounts, direction);
+    if (next.slide !== current) { go(next.slide,true,next.step); return; }
+    if (next.step === revealStep) return;
+    revealStep = next.step;
+    const el = stage.querySelector('.slide');
+    if (el) {
+      applyReveal(el,revealStep);
+      const active=el.querySelector('[data-reveal-state="current"]');
+      if(active) {
+        const outer=stage.getBoundingClientRect(), inner=active.getBoundingClientRect();
+        if(inner.bottom>outer.bottom || inner.top<outer.top) active.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+      }
+    }
+    chrome();
   }
   function setReading(value) {
     reading=value;
     document.body.classList.toggle('reading',reading);
     document.getElementById('readBtn').innerHTML=reading?'▣ <span class="read-label">Слайди</span>':'▤ <span class="read-label">Читання</span>';
     stage.replaceChildren();
-    if(reading){slides.forEach((_,i)=>renderSlide(i));go(current,false)}
+    if(reading){slides.forEach((_,i)=>renderSlide(i,stepCounts[i],true));go(current,false)}
     else{window.scrollTo(0,0);go(current)}
   }
   function openModal(title,body) {
@@ -62,7 +97,7 @@
   function notes() {if(!modal.hidden){closeModal();return}const doc=document.createElement('div');doc.className='notes-text';doc.textContent=slides[current].notes;openModal('Нотатки · '+(current+1),doc)}
   async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){console.warn('Fullscreen unavailable',e.message)}}
   chapters.forEach(ch=>{const b=document.createElement('button');b.title=ch;b.setAttribute('aria-label',ch);b.onclick=()=>go(slides.findIndex(s=>s.chapter===ch));document.getElementById('chapterTrack').append(b)});
-  document.getElementById('prevBtn').onclick=()=>go(current-1);document.getElementById('nextBtn').onclick=()=>go(current+1);
+  document.getElementById('prevBtn').onclick=()=>navigate(-1);document.getElementById('nextBtn').onclick=()=>navigate(1);
   document.getElementById('overviewBtn').onclick=overview;document.getElementById('notesBtn').onclick=notes;document.getElementById('readBtn').onclick=()=>setReading(!reading);document.getElementById('fullBtn').onclick=fullscreen;document.getElementById('closeModal').onclick=closeModal;
   modal.onclick=e=>{if(e.target===modal)closeModal()};
   window.addEventListener('hashchange',()=>go(parseHash(),false));
@@ -73,8 +108,8 @@
     }
     if(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]'))return;
     if(e.key === ' ' && e.target instanceof Element && e.target.closest('button,tr[data-row],a'))return;
-    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(current+1)}
-    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(current-1)}
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();navigate(1)}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();navigate(-1)}
     else if(e.key==='Home'){e.preventDefault();go(0)}
     else if(e.key==='End'){e.preventDefault();go(slides.length-1)}
     else if(e.key.toLowerCase()==='o')overview();

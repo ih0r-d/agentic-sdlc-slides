@@ -1,0 +1,17 @@
+'use strict';
+const slides=[];const add=(chapter,title,sub,html,notes,init)=>slides.push({chapter,title,sub,html,notes,init});
+const p=(title,body,cls='')=>`<div class="panel ${cls}"><h3>${title}</h3><p>${body}</p></div>`;
+const n=(name,desc='',cls='')=>`<div class="node ${cls}"><b>${name}</b>${desc?`<span>${desc}</span>`:''}</div>`;
+const flow=(nodes,cls='')=>`<div class="flow ${cls}">${nodes.map((x,i)=>(i?`<span class="arrow ${cls.includes('vertical')?'down':''}" aria-hidden="true">→</span>`:'')+n(...x)).join('')}</div>`;
+const take=(t,discussion=false)=>`<div class="takeaway ${discussion?'discussion':''}">${discussion?'<strong>Дискусія · </strong>':''}${t}</div>`;
+const tag=(t,c='')=>`<span class="tag ${c}">${t}</span>`;
+const metric=(label,val,id='')=>`<div class="panel"><div class="label">${label}</div><div class="metric" ${id?`id="${id}"`:''}>${val}</div></div>`;
+const range=(id,label,min,max,value,step=1,suffix='')=>`<div class="control"><label for="${id}">${label}<output id="${id}Out">${value}${suffix}</output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" data-suffix="${suffix}"></div>`;
+const buttons=(id,arr)=>`<div class="segmented" id="${id}">${arr.map((x,i)=>`<button type="button" data-value="${i}" class="${i===0?'selected':''}">${x}</button>`).join('')}</div>`;
+const table=(headers,rows,interactive=false)=>`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr ${interactive?`data-row="${i}" tabindex="0" role="button" aria-label="${r[0]}"`:''}>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const $=(r,s)=>r.querySelector(s);const $$=(r,s)=>[...r.querySelectorAll(s)];
+function select(root,id,cb){const els=$$(root,`#${id} button`);els.forEach((b,i)=>b.addEventListener('click',()=>{els.forEach((x,j)=>{x.classList.toggle('selected',i===j);x.setAttribute('aria-pressed',i===j)});cb(i)}));cb(0)}
+function bindRanges(root,ids,cb){const handler=()=>{const a=ids.map(id=>{const el=$(root,'#'+id);$(root,'#'+id+'Out').textContent=el.value+(el.dataset.suffix||'');return +el.value});cb(...a)};ids.forEach(id=>$(root,'#'+id).addEventListener('input',handler));handler()}
+const bar=(label,value,color,max,id='')=>`<div><div class="bar-label"><span>${label}</span><b ${id?`id="${id}Label"`:''}>${value}</b></div><div class="bar"><div class="fill" style="width:${Math.min(100,value/max*100)}%;background:${color}" ${id?`id="${id}Fill"`:''}></div></div></div>`;
+function updateBar(root,id,value,max){$(root,'#'+id+'Label').textContent=value;$(root,'#'+id+'Fill').style.width=Math.min(100,Math.max(0,value/max*100))+'%'}
+const lineSvg=(boxes,edges,w=720,h=330)=>`<svg class="svg-diagram" viewBox="0 0 ${w} ${h}" role="img" aria-label="Архітектурна схема"><defs><marker id="a${slides.length}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#76a3bb"/></marker></defs>${edges.map(e=>`<path class="wire ${e[1]?'hot':''}" d="${e[0]}" marker-end="url(#a${slides.length})"/>`).join('')}${boxes.map(([x,y,bw,bh,t,s,c])=>`<g><rect class="box ${c||''}" x="${x}" y="${y}" width="${bw}" height="${bh}"/><text x="${x+bw/2}" y="${y+bh/2-(s?5: -5)}" text-anchor="middle" font-weight="650">${t}</text>${s?`<text class="sub" x="${x+bw/2}" y="${y+bh/2+16}" text-anchor="middle">${s}</text>`:''}</g>`).join('')}</svg>`;

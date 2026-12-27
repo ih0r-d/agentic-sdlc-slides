@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Agentic SDLC: A System Design Challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<header class="topbar">
+<div class="logo">
+<span class="logo-mark">&lt;/&gt;</span> Agentic SDLC</div>
+<nav class="chapter-track" id="chapterTrack" aria-label="Розділи">
+</nav>
+<div class="top-actions">
+<button id="overviewBtn" class="ghost" title="Зміст (O)">☷ Зміст</button>
+<button id="readBtn" class="ghost" title="Режим читання (R)">▤ <span class="read-label">Читання</span>
+</button>
+<button id="fullBtn" class="ghost" title="Повний екран (F)">⛶</button>
+</div>
+</header>
+<main class="stage" id="stage" aria-label="Презентація">
+</main>
+<footer class="bottombar">
+<div class="bottom-info">
+<span class="counter" id="counter">
+</span>
+<span class="chapter-name caption" id="chapterName">
+</span>
+<div class="progress" aria-hidden="true">
+<i id="progress">
+</i>
+</div>
+</div>
+<div class="nav-actions">
+<button id="notesBtn" class="ghost note-button" title="Нотатки (N)">Нотатки</button>
+<span class="kbd">← →</span>
+<button id="prevBtn" aria-label="Попередній слайд">←</button>
+<button id="nextBtn" class="primary" aria-label="Наступний слайд">Далі →</button>
+</div>
+</footer>
+</div>
+<div class="modal" id="modal" hidden>
+<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal-head">
+<h3 id="modalTitle">
+</h3>
+<button id="closeModal" aria-label="Закрити">✕</button>
+</div>
+<div id="modalBody">
+</div>
+</div>
+</div>
+<script src="models.js" defer>
+</script>
+<script src="components.js" defer>
+</script>
+<script src="slides/chapter-01.js" defer>
+</script>
+<script src="slides/chapter-02.js" defer>
+</script>
+<script src="slides/chapter-03.js" defer>
+</script>
+<script src="slides/chapter-04.js" defer>
+</script>
+<script src="slides/chapter-05.js" defer>
+</script>
+<script src="slides/chapter-06.js" defer>
+</script>
+<script src="app.js" defer>
+</script>
+</body>
+</html>
